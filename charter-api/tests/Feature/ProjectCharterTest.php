@@ -12,6 +12,30 @@ class ProjectCharterTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function samplePhases(): array
+    {
+        return [
+            [
+                'title'             => 'Fase 1: Planificación',
+                'description'       => 'Definición de alcance y plan maestro del proyecto charter.',
+                'startDate'         => '2024-09-01',
+                'endDate'           => '2024-09-30',
+                'responsiblesCount' => 2,
+                'status'            => 'in-progress',
+                'progress'          => 50,
+                'deliverables'      => [
+                    [
+                        'name'        => 'Acta de constitución',
+                        'responsible' => 'Kevin Hernández',
+                        'dueDate'     => '2024-09-15',
+                        'priority'    => 'alta',
+                        'status'      => 'en-revision',
+                    ],
+                ],
+            ],
+        ];
+    }
+
     private function charterPayload(array $overrides = []): array
     {
         return array_merge([
@@ -31,6 +55,7 @@ class ProjectCharterTest extends TestCase
             'productDefinition'        => str_repeat('El producto consiste en un chatbot. ', 5),
             'solutionArchitecture'     => str_repeat('La arquitectura usa React y Laravel. ', 3),
             'projectPhases'            => str_repeat('Fase 1: Planificación. Fase 2: Desarrollo. ', 3),
+            'phases'                   => $this->samplePhases(),
             'sponsorRequirements'      => 'Cumplir con todos los requisitos del sponsor.',
             'clientRequirements'       => 'El cliente requiere reportes mensuales.',
             'functionalRequirements'   => str_repeat('El sistema debe permitir el acceso. ', 3),
@@ -84,6 +109,33 @@ class ProjectCharterTest extends TestCase
             'project_name' => 'ChatBot Asistente USB',
             'status'       => 'submitted',
         ]);
+
+        $this->assertDatabaseCount('charter_phases', 1);
+        $this->assertDatabaseCount('charter_phase_deliverables', 1);
+        $this->assertDatabaseHas('charter_phases', [
+            'title'  => 'Fase 1: Planificación',
+            'status' => 'in-progress',
+        ]);
+    }
+
+    public function test_show_charter_returns_structured_phases(): void
+    {
+        Notification::fake();
+
+        $student   = User::factory()->create(['role' => 'student']);
+        User::factory()->create(['role' => 'professor']);
+        $token     = $student->createToken('t')->plainTextToken;
+
+        $create = $this->withToken($token)
+            ->postJson('/api/charters', $this->charterPayload());
+
+        $charterId = $create->json('data.id');
+
+        $this->withToken($token)
+            ->getJson("/api/charters/{$charterId}")
+            ->assertOk()
+            ->assertJsonPath('data.phases.0.title', 'Fase 1: Planificación')
+            ->assertJsonPath('data.phases.0.deliverables.0.name', 'Acta de constitución');
     }
 
     public function test_professor_cannot_submit_charter(): void
