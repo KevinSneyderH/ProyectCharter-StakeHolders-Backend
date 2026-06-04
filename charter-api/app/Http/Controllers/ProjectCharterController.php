@@ -6,6 +6,8 @@ use App\Http\Requests\Charter\StoreCharterRequest;
 use App\Models\CharterMilestone;
 use App\Models\CharterObjective;
 use App\Models\CharterOrganization;
+use App\Models\CharterPhase;
+use App\Models\CharterPhaseDeliverable;
 use App\Models\CharterRisk;
 use App\Models\CharterVersion;
 use App\Models\ProjectCharter;
@@ -108,7 +110,34 @@ class ProjectCharterController extends Controller
                 ]);
             }
 
-            // 4. Hitos
+            // 4. Fases y entregables
+            foreach ($data['phases'] as $i => $phase) {
+                $charterPhase = CharterPhase::create([
+                    'project_charter_id'  => $charter->id,
+                    'title'               => $phase['title'],
+                    'description'         => $phase['description'],
+                    'start_date'          => $phase['startDate'],
+                    'end_date'            => $phase['endDate'],
+                    'responsibles_count'  => $phase['responsiblesCount'],
+                    'status'              => $phase['status'],
+                    'progress'            => $phase['progress'],
+                    'sort_order'          => $i,
+                ]);
+
+                foreach ($phase['deliverables'] as $j => $deliverable) {
+                    CharterPhaseDeliverable::create([
+                        'charter_phase_id' => $charterPhase->id,
+                        'name'             => $deliverable['name'],
+                        'responsible'      => $deliverable['responsible'],
+                        'due_date'         => $deliverable['dueDate'],
+                        'priority'         => $deliverable['priority'],
+                        'status'           => $deliverable['status'],
+                        'sort_order'       => $j,
+                    ]);
+                }
+            }
+
+            // 5. Hitos
             foreach ($data['milestones'] as $i => $m) {
                 CharterMilestone::create([
                     'project_charter_id' => $charter->id,
@@ -118,7 +147,7 @@ class ProjectCharterController extends Controller
                 ]);
             }
 
-            // 5. Organizaciones
+            // 6. Organizaciones
             foreach ($data['organizations'] as $i => $org) {
                 CharterOrganization::create([
                     'project_charter_id' => $charter->id,
@@ -128,7 +157,7 @@ class ProjectCharterController extends Controller
                 ]);
             }
 
-            // 6. Riesgos
+            // 7. Riesgos
             foreach ($data['risks'] as $i => $r) {
                 CharterRisk::create([
                     'project_charter_id' => $charter->id,
@@ -162,7 +191,16 @@ class ProjectCharterController extends Controller
             return response()->json(['message' => 'No autorizado.'], 403);
         }
 
-        $charter->load(['versions', 'objectives', 'milestones', 'organizations', 'risks', 'grade.professor:id,name', 'user:id,name,email']);
+        $charter->load([
+            'versions',
+            'objectives',
+            'phases.deliverables',
+            'milestones',
+            'organizations',
+            'risks',
+            'grade.professor:id,name',
+            'user:id,name,email',
+        ]);
 
         return response()->json(['data' => $this->fullResource($charter)]);
     }
@@ -247,6 +285,24 @@ class ProjectCharterController extends Controller
                 'concept'          => $o->concept,
                 'objective'        => $o->objective,
                 'success_criteria' => $o->success_criteria,
+            ])->values(),
+            'phases'        => $c->phases->map(fn ($p) => [
+                'id'                => $p->id,
+                'title'             => $p->title,
+                'description'       => $p->description,
+                'startDate'         => $p->start_date->format('Y-m-d'),
+                'endDate'           => $p->end_date->format('Y-m-d'),
+                'responsiblesCount' => $p->responsibles_count,
+                'status'            => $p->status,
+                'progress'          => $p->progress,
+                'deliverables'      => $p->deliverables->map(fn ($d) => [
+                    'id'          => $d->id,
+                    'name'        => $d->name,
+                    'responsible' => $d->responsible,
+                    'dueDate'     => $d->due_date->format('Y-m-d'),
+                    'priority'    => $d->priority,
+                    'status'      => $d->status,
+                ])->values(),
             ])->values(),
             'milestones'    => $c->milestones->map(fn($m) => [
                 'id'             => $m->id,

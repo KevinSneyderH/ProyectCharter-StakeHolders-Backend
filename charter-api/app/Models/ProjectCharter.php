@@ -80,6 +80,11 @@ class ProjectCharter extends Model
         return $this->hasMany(CharterRisk::class)->orderBy('sort_order');
     }
 
+    public function phases(): HasMany
+    {
+        return $this->hasMany(CharterPhase::class)->orderBy('sort_order');
+    }
+
     public function grade(): HasOne
     {
         return $this->hasOne(Grade::class);
